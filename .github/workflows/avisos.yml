@@ -32,9 +32,9 @@ jobs:
           IMAP_PASS: ${{ secrets.IMAP_PASS }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          # Variable del repo (Settings > Variables). 270 = comprobar cada minuto
+          # Variable del repo BUCLE_SEG (Settings > Variables), sin definir = 0. 270 = comprobar cada minuto
           # durante 4,5 min por ejecucion; 0 o vacia = una sola comprobacion.
-          DURACION_SEG: ${{ vars.DURACION_SEG || '0' }}
+          DURACION_SEG: ${{ vars.BUCLE_SEG || '0' }}
         run: python3 avisar.py
 
       - name: Guardar estado
