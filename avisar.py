@@ -221,9 +221,6 @@ def revisar():
     print(f"Correos nuevos: {len(nuevos)}; avisos enviados: {enviados}; avisos borrados: {borrados}")
 
 
-if __name__ == "__main__":
-    main()
-
 
 def main():
     """Una comprobacion, o varias seguidas si DURACION_SEG > 0.
@@ -248,3 +245,7 @@ def main():
         time.sleep(intervalo)
     if error is not None:
         raise error
+
+
+if __name__ == "__main__":
+    main()
