@@ -169,12 +169,25 @@ def limpiar_leidos(imap, token, chat_id, estado):
     return borrados
 
 
+def conectar(usuario, clave, intentos=4):
+    """Conecta por IMAP; reintenta los fallos de red (p. ej. DNS) del runner."""
+    for n in range(1, intentos + 1):
+        try:
+            imap = imaplib.IMAP4_SSL(HOST, PORT, timeout=30)
+            imap.login(usuario, clave)
+            return imap
+        except (OSError, imaplib.IMAP4.abort) as e:  # no reintenta contrasena mala
+            if n == intentos:
+                raise
+            print(f"Conexion IMAP fallida ({type(e).__name__}); reintento {n}/{intentos - 1}")
+            time.sleep(5 * n)
+
+
 def revisar():
     usuario, clave = env("IMAP_USER"), env("IMAP_PASS")
     token, chat_id = env("TELEGRAM_TOKEN"), env("TELEGRAM_CHAT_ID")
 
-    imap = imaplib.IMAP4_SSL(HOST, PORT, timeout=30)
-    imap.login(usuario, clave)
+    imap = conectar(usuario, clave)
     imap.select("INBOX", readonly=True)
     validez = int(imap.response("UIDVALIDITY")[1][0])
     typ, data = imap.uid("SEARCH", None, "ALL")
