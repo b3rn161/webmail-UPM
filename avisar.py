@@ -12,6 +12,8 @@ import imaplib
 import json
 import os
 import re
+import socket
+import ssl
 import sys
 import time
 import urllib.error
@@ -31,6 +33,20 @@ MAX_POR_EJECUCION = 15
 BORRAR_AL_LEER = os.environ.get("BORRAR_AL_LEER", "1") != "0"
 MAX_PENDIENTES = 100
 EDAD_MAX_BORRADO = 47 * 3600
+# Caidas de red/IMAP (el servidor de la UPM no responde a ratos). No pierden
+# correos: el estado no avanza y la siguiente comprobacion los recupera.
+ERRORES_DE_RED = (
+    TimeoutError,
+    ConnectionError,
+    EOFError,
+    socket.gaierror,
+    socket.herror,
+    ssl.SSLError,
+    imaplib.IMAP4.abort,
+)
+# Solo se falla "de verdad" (y GitHub avisa por correo) si la caida dura
+# varias ejecuciones seguidas (~4,5 min cada una).
+MAX_CAIDAS_SEGUIDAS = 3
 TZ = ZoneInfo("Europe/Madrid")
 
 
@@ -235,6 +251,23 @@ def revisar():
 
 
 
+def _contar_caidas(suma):
+    """Cuenta las ejecuciones seguidas que acaban por una caida de red.
+
+    suma=0 pone el contador a cero; suma=1 lo incrementa. Devuelve el valor.
+    Si todavia no hay estado, no lo crea (lo hace revisar() al conectar).
+    """
+    estado = cargar_estado()
+    if not isinstance(estado, dict):
+        return suma
+    previo = estado.get("caidas_red", 0)
+    nuevo = previo + 1 if suma else 0
+    if nuevo != previo:
+        estado["caidas_red"] = nuevo
+        guardar_estado(estado)
+    return nuevo
+
+
 def main():
     """Una comprobacion, o varias seguidas si DURACION_SEG > 0.
 
@@ -256,7 +289,18 @@ def main():
         if time.time() + intervalo >= fin:
             break
         time.sleep(intervalo)
-    if error is not None:
+    if error is None:
+        _contar_caidas(0)
+    elif isinstance(error, ERRORES_DE_RED):
+        seguidas = _contar_caidas(1)
+        if seguidas >= MAX_CAIDAS_SEGUIDAS:
+            raise error
+        # Sin salir con error: GitHub no manda un correo por cada caida puntual.
+        print(
+            f"::warning::IMAP/red no disponible ({type(error).__name__}); "
+            f"ejecucion {seguidas}/{MAX_CAIDAS_SEGUIDAS - 1} con caida, se reintenta en la siguiente"
+        )
+    else:
         raise error
 
 
